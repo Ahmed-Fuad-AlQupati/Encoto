@@ -90,14 +90,13 @@ def enc(ph:list):
     for ch in hashKey:                
         move.append(ord(ch) % x)
     
-    progressBar.place(x=10, y=15) 
+    busy(True)    
     matrixShuf(ph, move)    
     showImageCanvas(imgMatrix) 
-    progressBar.config(value=0)
-    progressBar.place_forget()
+    busy(False)    
 
 def dec(ph:list):
-    global imgList, imgMatrix
+    global imgList, imgMatrix, crypted
     if(key.get() == ""):
         showerror("Key Error", "Key Can't Be Blank")
         key.focus()
@@ -111,12 +110,30 @@ def dec(ph:list):
     for ch in hashKey:                
         move.append(ord(ch) % x) 
     
-    
-    progressBar.place(x=10, y=15)
+    busy(True)
     matrixUnShuf(ph, move)
     showImageCanvas(imgMatrix)
-    progressBar.config(value=0)
-    progressBar.place_forget()
+    busy(False)    
+
+def busy(active):
+    if(active):
+        progressBar.place(x=10, y=15)
+        saveButton.config(state="d")
+        openButton.config(state="d")
+        encButton.config(state="d")
+        decButton.config(state="d")
+        key.config(state="d")        
+    else:
+        progressBar.config(value=0)
+        progressBar.place_forget()
+        saveButton.config(state="n")
+        openButton.config(state="n")
+        encButton.config(state="n")
+        decButton.config(state="n")
+        key.config(state="n")
+    global crypted
+    crypted = True
+    
 
 def matrix2List(imgMatrix):    
     imgList = imgMatrix.tolist()
@@ -132,7 +149,7 @@ def openImageAsMatrix():
     if(not saved):
         if(not askokcancel("Open Photo", "You Didn't Save The Photo Yet, The Changes will be lost.\nDo You Open Another Photo")):
             return
-    global imgMatrix, imgList, fileName
+    global imgMatrix, imgList, fileName, crypted
     path = askopenfilename(title = "Select Photo", filetypes = (("Image Files","*.png;*.jpg;*.jpeg"),))
     if(path):             
         imgPil = Image.open(path)
@@ -143,11 +160,21 @@ def openImageAsMatrix():
         decButton.config(state="n")
         saveButton.config(state="n")
         saved = False
-        fileName = str(path).split("/")[-1]
+        crypted = False
+        
+        fileName = str(path).split("/")[-1]        
+        fileName = fileName.split(".")[:-1]                
+        t = ""
+        for i in fileName:
+            t += i+"."
+        fileName = t+"png"        
+        
         key.focus()
         
 
-def saveImagefromMatrix():
+def saveImagefromMatrix():    
+    if(not crypted and not askokcancel("Save Photo", "You Didn't Encrypt or Decrypty The Photo Yet, Nothing Change on The Photo.\nDo You Want to Save it Anyway?")):
+        return
     global imgMatrix, saved      
     path = asksaveasfilename(initialfile=fileName,title="Save Photo", filetypes=(("PNG Image files","*.png"),),)
     if(path):                
@@ -157,20 +184,33 @@ def saveImagefromMatrix():
         saved = True
         
 def scaleImage(img:Image, maxX,maxY):
-    x,y = img.size
-    aspRatio = y/x
-    y = maxY
-    x = int(y / aspRatio)
-    return img.resize((x,y),)
-
-
+    x,y = img.size    
+    aspRatio = x / y
+    
+    if(y > maxY):        
+        y = maxY
+        x = int(y * aspRatio)         
+    elif(x > maxX):                
+        x = maxX
+        y = int(x / aspRatio)         
+    else:
+        wAspRatio = maxX/maxY;
+        if((wAspRatio / aspRatio )> 1):
+            x = int(x * (maxY / y))
+            y = int(y * (maxY / y))
+        else:
+            y = int(y * (maxX / x))
+            x = int(x * (maxX / x))            
+    
+    return img.resize((x,y),)            
 
 def showImageCanvas(imgMatrix):
     global pilImage, tkImage, can
     pilImage = Image.fromarray(uint8(imgMatrix))    
-    pilImage = scaleImage(pilImage, 700,450)
-    tkImage = ImageTk.PhotoImage(pilImage)    
+    pilImage = scaleImage(pilImage, 785,450)
+    tkImage = ImageTk.PhotoImage(pilImage)        
     can.create_image(0,0, anchor="nw", image=tkImage)
+    
     
 
 
@@ -192,6 +232,7 @@ def showKey():
 if __name__ == "__main__":
     
     saved = True
+    crypted = False
     
     asd = Tk()    
     asd.geometry(f"800x600+{asd.winfo_screenwidth()//2-400}+{asd.winfo_screenheight()//2-300}")
